@@ -8,7 +8,7 @@ interface DepositPageProps {
   cpMerchantId: string;
 }
 
-type PaymentMethod = 'mpesa' | 'crypto' | 'paypal' | 'patreon' | 'stars' | 'bitpay' | null;
+type PaymentMethod = 'mpesa' | 'crypto' | 'paypal' | 'patreon' | 'stars' | 'bitpay' | 'nardopay' | null;
 
 type BitpayCurrencyKey = 'btc' | 'ton' | 'usdt_trc20' | 'usdt_erc20';
 
@@ -79,7 +79,7 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
     setTransactionId('OC-' + Math.random().toString(36).substr(2, 9).toUpperCase());
   }, [queryAmount]);
 
-  const Icon3D = ({ type }: { type: 'phone' | 'bitpay' | 'card' | 'paypal' | 'bitcoin' | 'star' | 'download' | 'upload' }) => {
+  const Icon3D = ({ type }: { type: 'phone' | 'bitpay' | 'card' | 'paypal' | 'bitcoin' | 'star' | 'download' | 'upload' | 'nardopay' }) => {
     const base: React.CSSProperties = {
       width: '28px',
       height: '28px',
@@ -110,6 +110,7 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
       star: { background: 'linear-gradient(145deg, #7dd3fc, #0284c7)' },
       download: { background: 'linear-gradient(145deg, #e5e7eb, #6b7280)' },
       upload: { background: 'linear-gradient(145deg, #818cf8, #0102FD)' },
+      nardopay: { background: 'linear-gradient(145deg, #10b981, #047857)' }, // Emerald green for NardoPay
     };
 
     const label: Record<string, string> = {
@@ -121,6 +122,7 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
       star: 'T',
       download: '↓',
       upload: '↑',
+      nardopay: 'N',
     };
 
     return (
@@ -140,7 +142,7 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
     active: boolean;
     onClick: () => void;
     color: string;
-    icon: 'phone' | 'bitpay' | 'card' | 'paypal' | 'bitcoin' | 'star';
+    icon: 'phone' | 'bitpay' | 'card' | 'paypal' | 'bitcoin' | 'star' | 'nardopay';
     children: React.ReactNode;
   }) => (
     <button
@@ -231,9 +233,17 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
         if (!amount || numericAmount < BITPAY_MINIMUM_AMOUNT) {
           throw new Error(`BitPay requires a minimum deposit of $${BITPAY_MINIMUM_AMOUNT}.`);
         }
-
         window.open(buildBitpayUrl(), '_blank');
         setReceiptMode(true);
+      }
+      else if (method === 'nardopay') {
+        const res = await axios.post('/api/payments/nardopay', { amount, username: 'Wallet_Deposit' });
+        if (res.data.checkout_url) {
+          window.open(res.data.checkout_url, '_blank');
+          setReceiptMode(true);
+        } else {
+          throw new Error("Failed to generate NardoPay checkout link.");
+        }
       }
     } catch (err: any) {
       setError(err.response?.data?.message || err.message || "Gateway error.");
@@ -334,6 +344,10 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
               <GatewayButton active={method === 'stars'} onClick={() => setMethod('stars')} color="#35A9F0" icon="star">
                 TELEGRAM STARS
               </GatewayButton>
+
+              <GatewayButton active={method === 'nardopay'} onClick={() => setMethod('nardopay')} color="#10b981" icon="nardopay">
+                NARDOPAY
+              </GatewayButton>
             </div>
 
             {method === 'mpesa' && (
@@ -397,7 +411,7 @@ export default function DepositPage({ cpMerchantId }: DepositPageProps) {
                 padding: '20px', 
                 borderRadius: '50px', 
                 border: 'none', 
-                background: method === 'patreon' ? '#FF424D' : method === 'bitpay' ? '#2563eb' : '#0102FD', 
+                background: method === 'patreon' ? '#FF424D' : method === 'bitpay' ? '#2563eb' : method === 'nardopay' ? '#10b981' : '#0102FD', 
                 color: '#fff', 
                 fontWeight: '900', 
                 cursor: loading || !method || bitpayAmountTooLow ? 'not-allowed' : 'pointer', 
